@@ -81,7 +81,7 @@ export interface Campaign {
     key: string;
     label: Record<string, string>;
   };
-  channel: 'sms' | 'email' | 'both';
+  channel: 'sms' | 'email' | 'both' | 'whatsapp';
   status: 'draft' | 'scheduled' | 'sending' | 'completed' | 'active' | 'paused' | 'cancelled' | 'failed';
   type?: 'one_time' | 'automated';
   campaign_type?: 'one_time' | 'automated';
@@ -126,6 +126,9 @@ export interface Campaign {
   };
   created_at?: string;
   updated_at?: string;
+  whatsapp_template_id?: number | null;
+  fallback_channels?: ('sms' | 'email')[];
+  channel_stats?: Record<string, Record<string, number>>;
 }
 
 // Filter

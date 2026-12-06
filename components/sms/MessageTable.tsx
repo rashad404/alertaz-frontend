@@ -21,7 +21,7 @@ import { DEFAULT_SMS_RATE, DEFAULT_EMAIL_RATE } from '@/lib/config/defaults';
 export interface MessageData {
   id?: number;
   contact_id?: number;
-  type?: 'sms' | 'email';
+  type?: 'sms' | 'email' | 'whatsapp';
   phone?: string | null;
   email?: string | null;
   recipient?: string | null;

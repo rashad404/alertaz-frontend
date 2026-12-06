@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import CampaignWhatsAppFields from '@/components/whatsapp/CampaignWhatsAppFields';
+import { useTranslations } from 'next-intl';
 import { useParams } from 'next/navigation';
 import { Link, useRouter } from '@/lib/navigation';
 import {
@@ -25,7 +27,7 @@ import {
   campaignsApi,
   type FilterConfig,
   type CreateCampaignData,
-  type PreviewResult,
+  type CampaignPreviewResult as PreviewResult,
 } from '@/lib/api';
 import { Copy, Check as CheckIcon } from 'lucide-react';
 import { useProject } from '../../ProjectContext';
@@ -33,7 +35,7 @@ import { useProject } from '../../ProjectContext';
 const STEPS = ['target', 'details', 'filters', 'message', 'review'];
 
 type TargetType = 'customer' | 'service';
-type Channel = 'sms' | 'email' | 'both';
+type Channel = 'sms' | 'email' | 'both' | 'whatsapp';
 type CampaignType = 'one_time' | 'automated';
 
 interface FormData {
@@ -41,6 +43,8 @@ interface FormData {
   service_type_key: string;
   name: string;
   channel: Channel;
+  whatsapp_template_id?: number | null;
+  fallback_channels: ('sms' | 'email')[];
   message_template: string;
   email_subject: string;
   email_body: string;
@@ -55,6 +59,7 @@ interface FormData {
 }
 
 export default function CreateCampaignPage() {
+  const wt = useTranslations('whatsapp');
   const params = useParams();
   const router = useRouter();
   const projectId = Number(params.projectId);
@@ -140,6 +145,7 @@ export default function CreateCampaignPage() {
     service_type_key: '',
     name: '',
     channel: 'sms',
+    fallback_channels: [],
     message_template: '',
     email_subject: '',
     email_body: '',
@@ -212,6 +218,8 @@ export default function CreateCampaignPage() {
         name: formData.name,
         target_type: formData.target_type,
         channel: formData.channel,
+        whatsapp_template_id: formData.whatsapp_template_id,
+        fallback_channels: formData.channel === 'whatsapp' ? formData.fallback_channels : [],
         segment_filter: formData.filter,
         campaign_type: formData.campaign_type,
       };
@@ -220,11 +228,11 @@ export default function CreateCampaignPage() {
         payload.service_type_key = formData.service_type_key;
       }
 
-      if (formData.channel === 'sms' || formData.channel === 'both') {
+      if (formData.channel === 'sms' || formData.channel === 'both' || (formData.channel === 'whatsapp' && formData.fallback_channels.includes('sms'))) {
         payload.message_template = formData.message_template;
       }
 
-      if (formData.channel === 'email' || formData.channel === 'both') {
+      if (formData.channel === 'email' || formData.channel === 'both' || (formData.channel === 'whatsapp' && formData.fallback_channels.includes('email'))) {
         payload.email_subject = formData.email_subject;
         payload.email_body = formData.email_body;
       }
@@ -256,14 +264,14 @@ export default function CreateCampaignPage() {
         if (formData.target_type === 'service' && !formData.service_type_key) return false;
         return true;
       case 1: // Details
-        return formData.name.trim() !== '';
+        return formData.name.trim() !== '' && (formData.channel !== 'whatsapp' || !!formData.whatsapp_template_id);
       case 2: // Filters
         return formData.filter.conditions.length > 0;
       case 3: // Message
-        if (formData.channel === 'sms' || formData.channel === 'both') {
+        if (formData.channel === 'sms' || formData.channel === 'both' || (formData.channel === 'whatsapp' && formData.fallback_channels.includes('sms'))) {
           if (!formData.message_template.trim()) return false;
         }
-        if (formData.channel === 'email' || formData.channel === 'both') {
+        if (formData.channel === 'email' || formData.channel === 'both' || (formData.channel === 'whatsapp' && formData.fallback_channels.includes('email'))) {
           if (!formData.email_subject.trim() || !formData.email_body.trim()) return false;
         }
         return true;
@@ -524,8 +532,8 @@ export default function CreateCampaignPage() {
               {/* Channel Selection */}
               <div>
                 <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">Channel *</label>
-                <div className="grid grid-cols-3 gap-3">
-                  {(['sms', 'email', 'both'] as Channel[]).map((ch) => (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {(['sms', 'email', 'both', 'whatsapp'] as Channel[]).map((ch) => (
                     <button
                       key={ch}
                       onClick={() => setFormData({ ...formData, channel: ch })}
@@ -541,12 +549,15 @@ export default function CreateCampaignPage() {
                     >
                       {ch === 'sms' && <Smartphone className="w-6 h-6 mx-auto mb-2 text-indigo-600 dark:text-indigo-400" />}
                       {ch === 'email' && <Mail className="w-6 h-6 mx-auto mb-2 text-emerald-600 dark:text-emerald-400" />}
+                      {ch === 'whatsapp' && <MessageSquare className="w-6 h-6 mx-auto mb-2 text-indigo-600 dark:text-indigo-400" />}
                       {ch === 'both' && <Layers className="w-6 h-6 mx-auto mb-2 text-purple-600 dark:text-purple-400" />}
-                      <span className="text-sm font-medium text-gray-900 dark:text-white capitalize">{ch === 'both' ? 'Both' : ch.toUpperCase()}</span>
+                      <span className="text-sm font-medium text-gray-900 dark:text-white capitalize">{ch === 'whatsapp' ? wt('whatsapp') : ch === 'both' ? 'Both' : ch.toUpperCase()}</span>
                     </button>
                   ))}
                 </div>
               </div>
+
+              {formData.channel === 'whatsapp' && <CampaignWhatsAppFields projectId={projectId} value={formData} onChange={values => setFormData({ ...formData, ...values, fallback_channels: values.fallback_channels || [] })} />}
 
               {/* Campaign Type */}
               <div>
@@ -977,7 +988,7 @@ export default function CreateCampaignPage() {
               </div>
 
               {/* SMS Template */}
-              {(formData.channel === 'sms' || formData.channel === 'both') && (
+              {(formData.channel === 'sms' || formData.channel === 'both' || (formData.channel === 'whatsapp' && formData.fallback_channels.includes('sms'))) && (
                 <div>
                   <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
                     SMS Message *
@@ -998,7 +1009,7 @@ export default function CreateCampaignPage() {
               )}
 
               {/* Email Template */}
-              {(formData.channel === 'email' || formData.channel === 'both') && (
+              {(formData.channel === 'email' || formData.channel === 'both' || (formData.channel === 'whatsapp' && formData.fallback_channels.includes('email'))) && (
                 <>
                   <div>
                     <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
@@ -1089,14 +1100,14 @@ export default function CreateCampaignPage() {
               </div>
 
               {/* Message Preview */}
-              {(formData.channel === 'sms' || formData.channel === 'both') && (
+              {(formData.channel === 'sms' || formData.channel === 'both' || (formData.channel === 'whatsapp' && formData.fallback_channels.includes('sms'))) && (
                 <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
                   <div className="text-sm text-gray-500 mb-2">SMS Message Preview</div>
                   <div className="text-gray-900 dark:text-white whitespace-pre-wrap">{formData.message_template}</div>
                 </div>
               )}
 
-              {(formData.channel === 'email' || formData.channel === 'both') && (
+              {(formData.channel === 'email' || formData.channel === 'both' || (formData.channel === 'whatsapp' && formData.fallback_channels.includes('email'))) && (
                 <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
                   <div className="text-sm text-gray-500 mb-2">Email Preview</div>
                   <div className="mb-2">

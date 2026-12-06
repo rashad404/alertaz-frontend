@@ -26,7 +26,7 @@ export interface CreateCampaignData {
   name: string;
   target_type: 'customer' | 'service';
   service_type_key?: string;
-  channel: 'sms' | 'email' | 'both';
+  channel: 'sms' | 'email' | 'both' | 'whatsapp';
   message_template?: string;
   email_subject?: string;
   email_body?: string;
@@ -41,6 +41,9 @@ export interface CreateCampaignData {
   run_start_hour?: number;
   run_end_hour?: number;
   ends_at?: string;
+  whatsapp_template_id?: number | null;
+  fallback_channels?: ('sms' | 'email')[];
+  channel_stats?: Record<string, Record<string, number>>;
 }
 
 export interface PreviewParams {
@@ -136,7 +139,7 @@ export interface PlannedMessagesResult {
 
 export interface CampaignMessage {
   id: number;
-  type: 'sms' | 'email';
+  type: 'sms' | 'email' | 'whatsapp';
   recipient: string;
   content?: string;
   subject?: string;
@@ -177,6 +180,7 @@ export interface TestSendResult {
 }
 
 export interface TestSendCustomResult {
+  whatsapp?: { recipient: string; content: string; status: string; error?: string };
   sms?: {
     phone: string;
     message: string;

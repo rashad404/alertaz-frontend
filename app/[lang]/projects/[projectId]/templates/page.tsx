@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import WhatsAppTemplates from '@/components/whatsapp/WhatsAppTemplates';
 import { useParams } from 'next/navigation';
 import {
   FileText,
@@ -136,9 +137,11 @@ export default function TemplatesPage() {
   const isFormOpen = isCreating || editingTemplate !== null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50 dark:from-gray-950 dark:via-gray-900 dark:to-indigo-950 p-6 pt-20 lg:pt-6">
       <div className="max-w-4xl mx-auto space-y-6">
-        {/* Header */}
+        <WhatsAppTemplates projectId={projectId} />
+
+      {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center">

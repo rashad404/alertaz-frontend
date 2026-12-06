@@ -9,6 +9,7 @@ export function middleware(request: NextRequest) {
 
   // Skip middleware for static files and Next.js internals
   if (
+    pathname.startsWith('/r/') ||
     pathname.includes('_next') ||
     pathname.includes('/api/') ||
     pathname.includes('.') // has file extension

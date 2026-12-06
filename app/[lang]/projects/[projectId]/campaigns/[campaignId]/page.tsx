@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
+import WhatsAppHistory from '@/components/whatsapp/WhatsAppHistory';
+import ChannelStats from '@/components/whatsapp/ChannelStats';
 import { useParams } from 'next/navigation';
 import { projectsApi, Project } from '@/lib/api/projects';
 import { campaignsApi, CampaignMessage, PlannedContact, AttributeSchema, CampaignChannel } from '@/lib/api/campaigns';
@@ -120,6 +122,7 @@ export default function CampaignDetailPage() {
   const [customEmail, setCustomEmail] = useState('');
   const [customTestLoading, setCustomTestLoading] = useState(false);
   const [customTestResult, setCustomTestResult] = useState<{
+    whatsapp?: { recipient: string; content: string; status: string; error?: string };
     sms?: { phone: string; message: string; segments?: number; cost: number; status: string; error?: string; test_mode?: boolean };
     email?: { email: string; subject: string; cost: number; status: string; error?: string; test_mode?: boolean };
   } | null>(null);
@@ -465,7 +468,7 @@ export default function CampaignDetailPage() {
   const handleCustomTest = async () => {
     if (!campaign) return;
 
-    const requiresPhone = campaign.channel === 'sms' || campaign.channel === 'both';
+    const requiresPhone = campaign.channel === 'sms' || campaign.channel === 'both' || campaign.channel === 'whatsapp';
     const requiresEmail = campaign.channel === 'email' || campaign.channel === 'both';
 
     // Validate based on channel
@@ -628,6 +631,7 @@ export default function CampaignDetailPage() {
                     {campaign.channel === 'sms' && <Smartphone className="w-4 h-4" />}
                     {campaign.channel === 'email' && <Mail className="w-4 h-4" />}
                     {campaign.channel === 'both' && <Layers className="w-4 h-4" />}
+                    {campaign.channel === 'whatsapp' && t('whatsapp.whatsapp')}
                     {campaign.channel === 'sms' && t('smsApi.campaigns.channelSms')}
                     {campaign.channel === 'email' && t('smsApi.campaigns.channelEmail')}
                     {campaign.channel === 'both' && t('smsApi.campaigns.channelBoth')}
@@ -832,6 +836,8 @@ export default function CampaignDetailPage() {
           </div>
         )}
 
+        <ChannelStats stats={campaign.channel_stats} />
+
         {/* Campaign Details */}
         <div className="rounded-3xl p-6 bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border border-gray-200/50 dark:border-gray-700/50 mb-6">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
@@ -842,7 +848,7 @@ export default function CampaignDetailPage() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               {/* Sender - only for SMS/Both channels */}
-              {(campaign.channel === 'sms' || campaign.channel === 'both') && campaign.sender && (
+              {(campaign.channel === 'sms' || campaign.channel === 'both' || campaign.channel === 'whatsapp') && campaign.sender && (
                 <div>
                   <p className="text-sm text-gray-500 dark:text-gray-400">{t('smsApi.campaigns.sender')}</p>
                   <p className="text-gray-900 dark:text-white font-medium">{campaign.sender}</p>
@@ -872,7 +878,7 @@ export default function CampaignDetailPage() {
             </div>
 
             {/* SMS Message Template - only for SMS/Both channels */}
-            {(campaign.channel === 'sms' || campaign.channel === 'both') && campaign.message_template && (
+            {(campaign.channel === 'sms' || campaign.channel === 'both' || campaign.channel === 'whatsapp') && campaign.message_template && (
               <div className="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-200 dark:border-indigo-800/30">
                 <div className="flex items-center gap-2 mb-2">
                   <Smartphone className="w-4 h-4 text-indigo-500" />
@@ -1107,7 +1113,7 @@ export default function CampaignDetailPage() {
         {/* Planned Messages (for draft, scheduled, active, paused - contacts that will receive messages) */}
         {['draft', 'scheduled', 'active', 'paused'].includes(campaign.status) && (
           <div className="mb-6">
-            <MessageTable
+            {campaign.channel === 'whatsapp' ? <WhatsAppHistory planned messages={plannedContacts.map(contact => ({ id: contact.id, type: 'whatsapp' as const, recipient: contact.phone || '', content: contact.rendered_message || contact.message, status: 'planned', cost: 0, is_test: false, created_at: '' }))} loading={plannedLoading} page={plannedPage} totalPages={plannedTotalPages} onPageChange={setPlannedPage} /> : <MessageTable
               messages={plannedContacts}
               channel={campaign.channel as CampaignChannel}
               isLoading={plannedLoading}
@@ -1123,12 +1129,12 @@ export default function CampaignDetailPage() {
               smsSender={campaign.sender || DEFAULT_SMS_SENDER}
               mode="planned"
               emptyMessage={t('smsApi.campaigns.noPlannedContacts')}
-            />
+            />}
           </div>
         )}
 
         {/* Sent Messages History (for all campaigns) */}
-        <MessageTable
+        {campaign.channel === 'whatsapp' ? <WhatsAppHistory messages={messages} loading={messagesLoading} page={messagesPage} totalPages={messagesTotalPages} onPageChange={setMessagesPage} /> : <MessageTable
           messages={transformedMessages}
           channel={campaign.channel as CampaignChannel}
           isLoading={messagesLoading}
@@ -1141,7 +1147,7 @@ export default function CampaignDetailPage() {
           emailSender={campaign.email_sender || DEFAULT_EMAIL_SENDER}
           smsSender={campaign.sender || DEFAULT_SMS_SENDER}
           mode="sent"
-        />
+        />}
 
         {/* Test Send Modal */}
         {showTestSendModal && (
@@ -1263,7 +1269,7 @@ export default function CampaignDetailPage() {
               </p>
 
               {/* Phone input - show for SMS and Both channels */}
-              {(campaign.channel === 'sms' || campaign.channel === 'both') && (
+              {(campaign.channel === 'sms' || campaign.channel === 'both' || campaign.channel === 'whatsapp') && (
                 <div className="mb-4">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     <Phone className="w-4 h-4 inline mr-1" />
@@ -1296,6 +1302,7 @@ export default function CampaignDetailPage() {
                 </div>
               )}
 
+              {customTestResult?.whatsapp && <div className="my-4 rounded-lg border border-gray-200 dark:border-gray-700 p-4 text-sm text-gray-900 dark:text-white"><p className="font-medium">{t('whatsapp.whatsapp')} - {customTestResult.whatsapp.status}</p><p className="mt-2 whitespace-pre-wrap">{customTestResult.whatsapp.content}</p>{customTestResult.whatsapp.error && <p role="alert">{customTestResult.whatsapp.error}</p>}</div>}
               {/* SMS Result */}
               {customTestResult?.sms && (
                 <div className={`mb-4 p-4 rounded-lg ${
