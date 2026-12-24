@@ -15,7 +15,6 @@ export default function Header() {
   const t = useTranslations();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<any>(null);
   const [isMounted, setIsMounted] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
@@ -34,14 +33,7 @@ export default function Header() {
   useEffect(() => {
     // Check authentication status
     const checkAuth = () => {
-      const token = localStorage.getItem('token');
-      if (token) {
-        setIsAuthenticated(true);
-        setUser({ name: 'User', email: 'user@example.com' });
-      } else {
-        setIsAuthenticated(false);
-        setUser(null);
-      }
+      setIsAuthenticated(!!localStorage.getItem('token'));
     };
 
     // Check on mount and route changes
@@ -50,16 +42,19 @@ export default function Header() {
 
     // Listen for auth state changes
     window.addEventListener('authStateChanged', checkAuth);
+    window.addEventListener('storage', checkAuth);
+    window.addEventListener('focus', checkAuth);
 
     return () => {
       window.removeEventListener('authStateChanged', checkAuth);
+      window.removeEventListener('storage', checkAuth);
+      window.removeEventListener('focus', checkAuth);
     };
   }, [pathname]);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     setIsAuthenticated(false);
-    setUser(null);
     window.dispatchEvent(new Event('authStateChanged'));
     router.push('/');
   };
@@ -68,9 +63,12 @@ export default function Header() {
     setIsMenuOpen(false);
     openWalletLogin({
       locale,
+      onSuccess: () => router.refresh(),
       onError: (error) => {
         if (error === 'popup_blocked') {
           alert(t('auth.popupBlocked'));
+        } else {
+          alert(t('login.walletAuthFailed'));
         }
       }
     });

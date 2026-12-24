@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Loader2, CheckCircle, XCircle } from 'lucide-react';
@@ -11,8 +11,11 @@ export default function WalletCallbackPage() {
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('');
+  const started = useRef(false);
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     const handleCallback = async () => {
       const code = searchParams.get('code');
       const state = searchParams.get('state');
@@ -32,7 +35,7 @@ export default function WalletCallbackPage() {
 
       // Verify state (using localStorage since popup is a separate window)
       const savedState = localStorage.getItem('wallet_oauth_state');
-      if (state !== savedState) {
+      if (!state || state !== savedState) {
         setStatus('error');
         setMessage(t('login.invalidState'));
         return;
@@ -41,7 +44,8 @@ export default function WalletCallbackPage() {
       try {
         const codeVerifier = localStorage.getItem('wallet_code_verifier');
 
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://100.89.150.50:8007/api';
+        const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+        if (!API_URL || !codeVerifier) throw new Error(t('login.walletAuthFailed'));
 
         // Exchange code for token via our backend
         const response = await fetch(`${API_URL}/auth/wallet/callback`, {
@@ -59,8 +63,8 @@ export default function WalletCallbackPage() {
 
         const data = await response.json();
 
-        if (!response.ok || data.status === 'error') {
-          throw new Error(data.message || t('login.walletAuthFailed'));
+        if (!response.ok || data.status !== 'success' || localStorage.getItem('wallet_oauth_state') !== state) {
+          throw new Error(t('login.walletAuthFailed'));
         }
 
         // Clean up localStorage
@@ -70,12 +74,13 @@ export default function WalletCallbackPage() {
         // Store the token
         if (data.data?.token) {
           localStorage.setItem('token', data.data.token);
+          window.dispatchEvent(new Event('authStateChanged'));
           setStatus('success');
           setMessage(t('login.walletAuthSuccess'));
 
           // If opened in popup, send message to opener and close
           if (window.opener) {
-            window.opener.postMessage({ type: 'oauth_success' }, '*');
+            window.opener.postMessage({ type: 'oauth_success', state }, window.location.origin);
             setTimeout(() => window.close(), 1000);
           } else {
             // Redirect to dashboard after short delay
@@ -86,15 +91,14 @@ export default function WalletCallbackPage() {
         } else {
           throw new Error(t('login.noTokenReceived'));
         }
-      } catch (err: any) {
-        console.error('Wallet OAuth error:', err);
+      } catch {
         setStatus('error');
-        const errorMessage = err.message || t('login.walletAuthFailed');
+        const errorMessage = t('login.walletAuthFailed');
         setMessage(errorMessage);
 
         // If opened in popup, send error message to opener
         if (window.opener) {
-          window.opener.postMessage({ type: 'oauth_error', message: errorMessage }, '*');
+          window.opener.postMessage({ type: 'oauth_error', state, message: errorMessage }, window.location.origin);
         }
       }
     };

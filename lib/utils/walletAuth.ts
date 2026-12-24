@@ -100,12 +100,15 @@ export async function openWalletLogin(options: WalletLoginOptions = {}): Promise
 
     // 3. Redirect popup to OAuth authorize URL
     const authUrl = `${WALLET_URL}/${locale}/oauth/authorize?${params}`;
-    popup.location.href = authUrl;
 
     // 4. Listen for postMessage from popup
     const handleMessage = (event: MessageEvent) => {
+      if (event.source !== popup) return;
+      const denied = event.data?.type === 'oauth_denied' && event.origin === new URL(WALLET_URL).origin;
+      if (!denied && (event.origin !== window.location.origin || event.data?.state !== state)) return;
       if (event.data?.type === 'oauth_success') {
-        window.removeEventListener('message', handleMessage);
+        if (!localStorage.getItem('token')) return;
+        cleanup();
         popup?.close();
         window.dispatchEvent(new Event('authStateChanged'));
 
@@ -115,14 +118,20 @@ export async function openWalletLogin(options: WalletLoginOptions = {}): Promise
           window.location.reload();
         }
       } else if (event.data?.type === 'oauth_error' || event.data?.type === 'oauth_denied') {
-        window.removeEventListener('message', handleMessage);
+        cleanup();
         popup?.close();
         if (onError) {
           onError(event.data?.message || 'Login failed');
         }
       }
     };
+    const cleanup = () => {
+      window.removeEventListener('message', handleMessage);
+      window.clearTimeout(timeout);
+    };
+    const timeout = window.setTimeout(cleanup, 5 * 60 * 1000);
     window.addEventListener('message', handleMessage);
+    popup.location.href = authUrl;
   } catch (err: any) {
     console.error('[Wallet Login] Error:', err);
     popup?.close();
