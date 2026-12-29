@@ -96,6 +96,7 @@ export async function openWalletLogin(options: WalletLoginOptions = {}): Promise
       code_challenge: codeChallenge,
       code_challenge_method: codeChallengeMethod,
       response_type: 'code',
+      prompt: 'none', // Kimlik still requires consent for unapproved access.
     });
 
     // 3. Redirect popup to OAuth authorize URL
